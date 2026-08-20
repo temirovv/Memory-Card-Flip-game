@@ -90,6 +90,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Telegram iframe ichida ochilishi uchun.
 X_FRAME_OPTIONS = "ALLOWALL"
 
+# Nginx orqasida ishlaganda so'rov HTTPS ekanini Django shu header'dan biladi.
+# Busiz Django o'zini HTTP deb hisoblab, CSRF va redirect'da xato qiladi.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": [],
