@@ -30,6 +30,7 @@ SERVICE_NAME="emojigame"
 GUNICORN_WORKERS="3"
 
 ASSUME_YES="no"
+CF_DETECTED="no"
 
 # ============================ YORDAMCHILAR ============================
 
@@ -105,8 +106,22 @@ else
     if echo "$local_ips" | grep -qw "$resolved_ip" || [ "$resolved_ip" = "$public_ip" ]; then
         ok "DNS to'g'ri: $DOMAIN -> $resolved_ip (shu server)"
     else
-        warn "$DOMAIN -> $resolved_ip, lekin bu serverning IP si: ${public_ip:-$local_ips}"
-        warn "Mos kelmasa Let's Encrypt sertifikat BERMAYDI."
+        # IP mos kelmasligining eng keng tarqalgan sababi — domen CDN
+        # (Cloudflare) proxy orqasida. Buni javob header'idan aniqlaymiz.
+        if curl -sSI --max-time 8 "http://$DOMAIN" 2>/dev/null \
+             | tr '[:upper:]' '[:lower:]' | grep -qE '^(server: cloudflare|cf-ray:)'; then
+            CF_DETECTED="yes"
+            warn "$DOMAIN Cloudflare proxy orqasida ($resolved_ip)"
+            printf '     Cloudflare "to\047q sariq bulut" yoqilgan bo\047lsa:\n'
+            printf '       * certbot sertifikat ololmasligi mumkin;\n'
+            printf '       * SSL rejimi "Flexible" bo\047lsa cheksiz redirect bo\047ladi.\n'
+            printf '     Tavsiya: A-record ni vaqtincha "DNS only" (kulrang bulut)\n'
+            printf '     qiling, skriptni ishga tushiring, so\047ng proxy ni qaytarib\n'
+            printf '     yoqib SSL rejimini "Full (strict)" ga qo\047ying.\n'
+        else
+            warn "$DOMAIN -> $resolved_ip, lekin bu serverning IP si: ${public_ip:-$local_ips}"
+            warn "Mos kelmasa Let's Encrypt sertifikat BERMAYDI."
+        fi
         confirm "Baribir davom etaylikmi?" || die "A-record ni $DOMAIN uchun to'g'rilang."
     fi
 fi
@@ -453,3 +468,16 @@ ${C_BOLD}Fayllar:${C_RESET}
   nginx     $NGINX_CONF
 
 FINALEOF
+
+if [ "$CF_DETECTED" = "yes" ]; then
+    printf '%s' "$C_YELLOW"
+    cat <<'CFEOF'
+DIQQAT — Cloudflare:
+
+  Sertifikat olingach, Cloudflare panelida SSL/TLS rejimini
+  "Full (strict)" ga qo'ying. "Flexible" qolsa brauzer cheksiz
+  redirect xatosini beradi (ERR_TOO_MANY_REDIRECTS).
+
+CFEOF
+    printf '%s' "$C_RESET"
+fi
