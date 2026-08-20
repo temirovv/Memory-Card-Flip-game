@@ -1,0 +1,58 @@
+{% load static %}<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Emoji Xotira</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="{% static 'game/css/style.css' %}">
+</head>
+<body>
+
+  <!-- O'yin ekrani -->
+  <main class="screen">
+    <header class="stats">
+      <div class="stat">
+        <span class="stat-label">Vaqt</span>
+        <span class="stat-value" id="timer">00:00</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Urinishlar</span>
+        <span class="stat-value" id="moves">0</span>
+      </div>
+    </header>
+
+    <!-- Kartalar JS tomonidan qo'yiladi, klik event delegation bilan ushlanadi -->
+    <div class="grid" id="grid"></div>
+
+    <footer class="actions">
+      <button class="btn btn-secondary" id="open-leaderboard" type="button">Reyting</button>
+    </footer>
+  </main>
+
+  <!-- G'alaba modali -->
+  <div class="overlay hidden" id="win-modal">
+    <div class="modal">
+      <h2 class="modal-title">Tabriklaymiz!</h2>
+      <dl class="result">
+        <div class="result-row"><dt>Vaqt</dt><dd id="win-time">00:00</dd></div>
+        <div class="result-row"><dt>Urinishlar</dt><dd id="win-moves">0</dd></div>
+        <div class="result-row"><dt>O'rningiz</dt><dd id="win-rank">—</dd></div>
+      </dl>
+      <p class="hint" id="win-note"></p>
+      <button class="btn" id="restart" type="button">Qaytadan</button>
+    </div>
+  </div>
+
+  <!-- Reyting modali -->
+  <div class="overlay hidden" id="board-modal">
+    <div class="modal">
+      <h2 class="modal-title">Reyting</h2>
+      <ol class="board" id="board-list"></ol>
+      <button class="btn btn-secondary" id="close-leaderboard" type="button">Yopish</button>
+    </div>
+  </div>
+
+  <script src="{% static 'game/js/game.js' %}"></script>
+</body>
+</html>
