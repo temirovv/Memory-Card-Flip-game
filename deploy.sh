@@ -53,8 +53,14 @@ confirm() {
     case "$answer" in [hHyY]*) return 0 ;; *) return 1 ;; esac
 }
 
-# APP_USER nomidan buyruq bajarish
-as_app() { sudo -u "$APP_USER" "$@"; }
+# APP_USER nomidan buyruq bajarish.
+# runuser util-linux tarkibida — minimal o'rnatmalarda ham bor, sudo esa
+# bo'lmasligi mumkin. Shuning uchun avval runuser.
+if command -v runuser >/dev/null 2>&1; then
+    as_app() { runuser -u "$APP_USER" -- "$@"; }
+else
+    as_app() { sudo -u "$APP_USER" "$@"; }
+fi
 
 usage() {
     sed -n '2,20p' "$0" | sed 's/^#\s\?//'
@@ -127,14 +133,19 @@ step "Tizim foydalanuvchisini yaratish ($APP_USER)"
 if id -u "$APP_USER" >/dev/null 2>&1; then
     ok "$APP_USER allaqachon mavjud"
 else
-    useradd --system --create-home --home-dir "$APP_DIR" \
+    # --create-home ATAYLAB ishlatilmaydi: u /etc/skel dan .bashrc, .profile
+    # ko'chirib, katalogni bo'sh bo'lmagan holga keltiradi va git clone ni
+    # bloklaydi. Katalogni o'zimiz yaratamiz.
+    useradd --system --no-create-home --home-dir "$APP_DIR" \
             --shell /usr/sbin/nologin "$APP_USER"
     ok "$APP_USER yaratildi (login qila olmaydi — xavfsizlik uchun)"
 fi
 
 mkdir -p "$APP_DIR"
+chown "$APP_USER:$APP_USER" "$APP_DIR"
 # nginx (www-data) static fayllarni o'qiy olishi uchun katalog ochiq bo'lishi kerak
 chmod 755 "$APP_DIR"
+ok "$APP_DIR tayyor"
 
 # ============================ 4. KOD ============================
 
@@ -146,12 +157,23 @@ if [ -d "$APP_DIR/.git" ]; then
     as_app git -C "$APP_DIR" reset --hard --quiet "origin/$BRANCH"
     ok "kod yangilandi: $(as_app git -C "$APP_DIR" rev-parse --short HEAD)"
 else
-    # Katalog bo'sh bo'lmasligi mumkin (useradd home yaratgan) — clone shu holatga moslashadi
-    as_app git clone --quiet --branch "$BRANCH" "$REPO_URL" "$APP_DIR.tmp"
-    shopt -s dotglob
-    mv "$APP_DIR.tmp"/* "$APP_DIR"/
-    shopt -u dotglob
-    rmdir "$APP_DIR.tmp"
+    # $APP_DIR bo'sh bo'lmasligi mumkin (avvalgi urinishdan qolgan fayllar),
+    # git esa bo'sh bo'lmagan katalogga clone qilmaydi. Shuning uchun avval
+    # /tmp ga klonlab, so'ng kontentni ko'chiramiz.
+    #
+    # /tmp ni tanlash muhim: $APP_USER /opt ichida katalog yarata olmaydi,
+    # u yer root'niki.
+    tmp_dir="$(mktemp -d /tmp/emoji-xotira-clone.XXXXXX)"
+    chown "$APP_USER:$APP_USER" "$tmp_dir"
+
+    if ! as_app git clone --quiet --branch "$BRANCH" "$REPO_URL" "$tmp_dir/src"; then
+        rm -rf "$tmp_dir"
+        die "git clone muvaffaqiyatsiz. Repo public ekanini va $REPO_URL
+       manzili to'g'riligini tekshiring."
+    fi
+
+    cp -a "$tmp_dir/src/." "$APP_DIR/"
+    rm -rf "$tmp_dir"
     chown -R "$APP_USER:$APP_USER" "$APP_DIR"
     ok "kod klonlandi: $(as_app git -C "$APP_DIR" rev-parse --short HEAD)"
 fi
